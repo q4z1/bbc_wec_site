@@ -92,6 +92,10 @@ class PlayerController extends Controller
 
             $total = Player::count();
 
+            // Only columns the players table can sort by (request input goes into ORDER BY).
+            if (!is_array($sort) || !in_array($sort['prop'] ?? null, ['id', 'nickname'], true)) {
+                $sort = ['prop' => 'nickname', 'order' => 'ascending'];
+            }
             $query = Player::orderBy($sort['prop'], (($sort['order'] == 'descending') ? 'DESC' : 'ASC'))
             ->offset(($page-1)*$pagesize)->limit($pagesize);
             if(!empty($nickname)){
