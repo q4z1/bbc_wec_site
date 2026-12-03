@@ -58,9 +58,10 @@
                 </div>
                 <div class="sb-form-right">
                     <div style="flex:1;">
-                        <el-input type="textarea" :rows="3" placeholder="Type your message" v-model="sbmsg" />
+                        <el-input ref="msgInput" type="textarea" :rows="3" placeholder="Type your message" v-model="sbmsg" />
                     </div>
                     <div class="sb-send">
+                        <EmojiPicker @pick="e => insertEmoji('msgInput', e)" />
                         <el-button type="success" @click="postMsg"><el-icon><Promotion /></el-icon></el-button>
                     </div>
                 </div>
@@ -79,7 +80,10 @@
 
         <!-- Edit Post Dialog -->
         <el-dialog append-to-body v-model="showEditDialog" :title="'Edit Post #' + sbid">
-            <el-input type="textarea" :rows="3" v-model="sbmsg" />
+            <div style="display:flex;gap:0.5rem;align-items:flex-end;">
+                <el-input ref="editInput" type="textarea" :rows="3" v-model="sbmsg" />
+                <EmojiPicker @pick="e => insertEmoji('editInput', e)" />
+            </div>
             <div style="margin-top:0.5rem;display:flex;align-items:center;justify-content:space-between;" v-if="arole !== ''">
                 <span>Admin-post:</span><el-switch v-model="admin_post" />
             </div>
@@ -96,8 +100,9 @@
 <script>
 import FingerprintJS from '@fingerprintjs/fingerprintjs';
 import InfiniteLoading from 'v3-infinite-loading';
+import EmojiPicker from './EmojiPicker.vue';
 export default {
-    components: { InfiniteLoading },
+    components: { InfiniteLoading, EmojiPicker },
     props: ['user'],
     data() {
         return {
@@ -277,6 +282,20 @@ export default {
                 }, (error) => { console.log(error); });
         },
         infiniteHandler($state) { this.filter($state); },
+        // Inserts the emoji at the cursor position of the given textarea
+        // (or appends it when the field never had focus).
+        insertEmoji(ref, emoji) {
+            const ta = this.$refs[ref] && this.$refs[ref].textarea;
+            const text = this.sbmsg || '';
+            const start = ta ? ta.selectionStart : text.length;
+            const end = ta ? ta.selectionEnd : text.length;
+            this.sbmsg = text.slice(0, start) + emoji + text.slice(end);
+            this.$nextTick(() => {
+                if (!ta) return;
+                ta.focus();
+                ta.selectionStart = ta.selectionEnd = start + emoji.length;
+            });
+        },
     },
 };
 </script>
@@ -352,7 +371,10 @@ export default {
     .sb-send {
         flex-shrink: 0;
         display: flex;
-        align-items: flex-end;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.25rem;
+        .el-button + .el-button { margin-left: 0; }
     }
     hr {
         margin: 0.5rem 0;
