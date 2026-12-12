@@ -27,7 +27,12 @@ export default {
 </script>
 
 <style scoped>
-.lightbox-content :deep(img) {
+.lightbox-content :deep(img[src*="/storage/awards/"]),
+.lightbox-content :deep(img[data-lightbox-group]) {
   cursor: zoom-in;
+}
+/* [src] raises specificity above the zoom-in rules above */
+.lightbox-content :deep(a img[src]) {
+  cursor: pointer;
 }
 </style>
