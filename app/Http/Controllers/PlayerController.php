@@ -20,7 +20,7 @@ class PlayerController extends Controller
 {
   public function __construct()
   {
-    $this->middleware('auth', ['only' => ['delete', 'tickets']]);
+    $this->middleware(['auth', 'role:a,s'], ['only' => ['delete', 'tickets']]);
   }
 
   /**

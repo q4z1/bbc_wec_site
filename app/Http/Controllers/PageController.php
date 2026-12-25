@@ -11,7 +11,7 @@ class PageController extends Controller
 {
   public function __construct()
   {
-    $this->middleware('auth', ['except' => ['show']]);
+    $this->middleware(['auth', 'role:a,s'], ['except' => ['show']]);
   }
 
   public function index(Request $request)

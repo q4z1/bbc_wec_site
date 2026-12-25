@@ -780,8 +780,12 @@ class LogFileController extends Controller
     private function fetch_database($url){
 		$parts = parse_url($url);
         parse_str($parts['query'], $query);
-		$this->game_id = $query['game_id'];
-		return $query['pdb'] . '.pdb';
+		// Both values come from a pasted link; pdb becomes a file name, game_id goes into SQL.
+		$pdb = $query['pdb'] ?? '';
+		$game_id = $query['game_id'] ?? '';
+		abort_unless(is_string($pdb) && preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $pdb) && is_string($game_id) && ctype_digit($game_id), 422, 'Invalid log link.');
+		$this->game_id = $game_id;
+		return $pdb . '.pdb';
 	}
 
     private function get_player_list() {

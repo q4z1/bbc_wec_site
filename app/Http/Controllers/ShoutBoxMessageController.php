@@ -13,6 +13,7 @@ class ShoutBoxMessageController extends Controller
     protected $ascii_emoji;
 
     public function __construct(){
+        $this->middleware(['auth', 'role:a,s'], ['only' => ['delete']]);
         $this->ascii_emoji = [
             ' o/' => ' 👋',
             ' </3' => ' 💔',
@@ -219,7 +220,9 @@ class ShoutBoxMessageController extends Controller
         $sbp->active = $post_active;
         $sbp->save();
 
-        $posts = ShoutBoxMessage::where('active', '>=', $active)->limit(200)->orderBy('created_at', 'ASC')->with('player')->get();
+        $visible = [$active, 2, 4];
+        if (in_array($request->user()?->role, ['a', 's'], true)) $visible[] = 3; // admin posts
+        $posts = ShoutBoxMessage::whereIn('active', $visible)->limit(200)->orderBy('created_at', 'ASC')->with('player')->get();
         // discord webhook
         if(is_null(env('DISCORD_SHOUTBOX_WEBHOOK'))) return ['success' => true, 'msg' => 'Message posted.', 'posts' => $posts];
         $color = (is_null($user_id)) ? "1127128" : "14177041";
@@ -310,6 +313,9 @@ class ShoutBoxMessageController extends Controller
 
 
     public function map_single(Request $request, ShoutBoxMessage $sbpost){
+        // Deleted posts (0) and admin posts (3) only for admins.
+        $admin = in_array($request->user()?->role, ['a', 's'], true);
+        abort_unless($admin || in_array((int) $sbpost->active, [1, 2, 4], true), 404);
         return ['success' => true, 'post' => $this->map(collect([$sbpost]))->first()];
     }
 

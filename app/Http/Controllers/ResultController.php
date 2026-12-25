@@ -16,7 +16,7 @@ class ResultController extends Controller
 {
   public function __construct()
   {
-    $this->middleware('auth', ['only' => ['game_edit']]);
+    $this->middleware(['auth', 'role:a,s'], ['only' => ['game_edit']]);
   }
 
     public function index(Request $request){

@@ -8,74 +8,70 @@ use Illuminate\Support\Facades\Auth;
 
 class BotFileController extends Controller
 {
-    /**
-     * Create a new controller instance.
-     *
-     * @return void
-     */
     public function __construct()
     {
-        $this->middleware('auth');
+        $this->middleware(['auth', 'role:a,s']);
+    }
+
+    private function directory(): string
+    {
+        return public_path('exp3/bbcbot');
+    }
+
+    /** Names of the regular files directly inside the botfiles directory. */
+    private function files(): array
+    {
+        $dir = $this->directory();
+
+        return array_values(array_filter(scandir($dir) ?: [], function ($name) use ($dir) {
+            return $name[0] !== '.' && is_file($dir . '/' . $name) && !is_link($dir . '/' . $name);
+        }));
     }
 
     /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
+     * Full path of a botfile, or null. Only names from files() are accepted,
+     * so nothing outside the botfiles directory can be read or written.
      */
+    private function resolve($file): ?string
+    {
+        if (!is_string($file) || !in_array($file, $this->files(), true)) return null;
+
+        return $this->directory() . '/' . $file;
+    }
+
     public function show_files()
     {
-      $items = scandir(public_path() . "/exp3/bbcbot");
-      $files = [];
-      $files[] = "Please select a Botfile";
-      foreach($items as $item) {
-      
-          // Ignore the . and .. folders
-          if($item != "." && $item != "..") {
-              if (is_file(public_path() . "/exp3/bbcbot/" . $item)) {
-                  // this is the file
-                  $files[] = $item;
-              }
-          }
-      }
-      return view('botfiles', ['files' => $files]);
-
+        return view('botfiles', ['files' => array_merge(['Please select a Botfile'], $this->files())]);
     }
 
     public function update_file(Request $request)
     {
         $payload = json_decode($request->getContent(), true);
-        if(is_null($payload) || !is_array($payload) || !array_key_exists("file", $payload) || !array_key_exists("content", $payload)){
-          return ["status" => false, 'msg' => "Parameter missing!"];
+        if (!is_array($payload) || !isset($payload['file'], $payload['content'])) {
+            return ['status' => false, 'msg' => 'Parameter missing!'];
         }
-        $file = $payload["file"];
-        if (!is_file(public_path() . "/exp3/bbcbot/" . $file)) return ["status" => true, 'msg' => "File not found - not saved!"];
-        $content = $payload["content"];
-        if($content == "") return ["status" => false, 'msg' => "File is empty - not saved!"];
-        file_put_contents(public_path() . "/exp3/bbcbot/" . $file, $content);
+        $path = $this->resolve($payload['file']);
+        if ($path === null) return ['status' => false, 'msg' => 'File not found - not saved!'];
+        $content = $payload['content'];
+        if (!is_string($content) || $content === '') return ['status' => false, 'msg' => 'File is empty - not saved!'];
+        if (file_put_contents($path, $content, LOCK_EX) === false) {
+            return ['status' => false, 'msg' => 'File could not be saved!'];
+        }
         $action = new Action();
-        $action->action = "Botfile " . $file . " updated.";
+        $action->action = "Botfile " . basename($path) . " updated.";
         $action->reason = $request->input('reason', "n/a");
         $action->user = Auth::id();
         $action->save();
-        return ["status" => true, 'msg' => "BotFile has been saved."];
+        return ['status' => true, 'msg' => 'BotFile has been saved.'];
     }
 
     public function get_file(Request $request)
     {
-      $payload = json_decode($request->getContent(), true);
+        $payload = json_decode($request->getContent(), true);
+        if (!is_array($payload) || !isset($payload['file'])) return ['status' => false, 'msg' => 'Parameter missing!'];
+        $path = $this->resolve($payload['file']);
+        if ($path === null) return ['status' => false, 'msg' => 'File not found!'];
 
-      if(is_null($payload) || !is_array($payload) || !array_key_exists("file", $payload)) return ["status" => false, 'msg' => "Parameter missing!"];
-      $file = $payload["file"];
-      if (is_file(public_path() . "/exp3/bbcbot/" . $file)) {
-        $status = true;
-        $msg = file_get_contents(public_path() . "/exp3/bbcbot/" . $file);
-      }
-      else{
-        $status = false;
-        $msg = "File not found!";
-      }
-       
-      return ["status" => $status, 'msg' => $msg];
+        return ['status' => true, 'msg' => file_get_contents($path)];
     }
 }
