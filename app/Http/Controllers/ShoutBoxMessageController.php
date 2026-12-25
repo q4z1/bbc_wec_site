@@ -190,6 +190,7 @@ class ShoutBoxMessageController extends Controller
             $nickname = $request->user()->name;
             $post_active = 2;
         }
+        elseif(strpbrk($nickname, '<>') !== false) return ['success' => false, 'msg' => 'The characters < and > are not allowed in nicknames!'];
 
         if($fp == "7ea406519a2c2f6b5943e7822cdabb4f"
          || $fp == "d0055250f14a24da48b71e046a21bd14"

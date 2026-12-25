@@ -49,6 +49,8 @@ class GameController extends Controller
 
         $log = new LogFileController();
         $game = $log->process_log($payload["loglink"]);
+        // PokerTH does not allow < and > in names, so such a log is not genuine.
+        if(preg_grep('/[<>]/', $game['player_list'][1] ?? [])) return ["status" => false, 'msg' => "Invalid player name in log (< or >)!"];
         // ab Step 2 braucht jeder Spieler ein Ticket fuer diesen Step - sonst zaehlt das Spiel nicht
         $missing = $this->playersWithoutTicket($game['player_list'][1], (int) $payload['gametype']);
         if($missing){
