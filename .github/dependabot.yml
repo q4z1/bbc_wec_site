@@ -41,6 +41,12 @@ updates:
       # ein Lockfile-Update, das sich in einem Rutsch pruefen laesst.
       npm-dependencies:
         patterns: ["*"]
+    # sass 2.x - Vite laesst bis einschliesslich 8.4.6 nur sass ^1.70.0 zu
+    # (peerDependency), "npm install" endet mit sass 2 in ERESOLVE. Erst wieder
+    # aufmachen, wenn Vite sass 2 unterstuetzt. Stand 2026-12-26.
+    ignore:
+      - dependency-name: "sass"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "composer"
     directory: "/"
@@ -62,7 +68,7 @@ updates:
     groups:
       npm-dependencies:
         patterns: ["*"]
-    # Zwei Faelle, bei denen ein Major-Sprung nichts ist, was sich in einem
+    # Faelle, bei denen ein Major-Sprung nichts ist, was sich in einem
     # gebuendelten Lockfile-PR nebenbei pruefen laesst:
     #
     # @fullcalendar/* - In 7.x ist @fullcalendar/core kein Kalender mehr, sondern
@@ -78,10 +84,14 @@ updates:
     # (Geraete-Dedupe) und FingerprintNickname matchen sie gegen gespeicherte
     # Werte, ein Major wirft also still Historie weg. Das ist eine Entscheidung
     # mit Datenfolge, kein Routine-Update.
+    #
+    # sass - siehe oben beim npm-Eintrag fuer master.
     ignore:
       - dependency-name: "@fullcalendar/*"
         update-types: ["version-update:semver-major"]
       - dependency-name: "@fingerprintjs/fingerprintjs"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "sass"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "composer"
