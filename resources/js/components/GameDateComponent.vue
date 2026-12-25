@@ -9,7 +9,7 @@
                         <el-table-column prop="pos" label="Pos" width="60" />
                         <el-table-column label="Nickname">
                             <template #default="{ row }">
-                                <span v-html="row.nickname"></span>
+                                <span>{{ row.nickname }}<template v-if="row.badge">&nbsp;<sup :class="row.badge.class">{{ row.badge.text }}</sup></template></span>
                             </template>
                         </el-table-column>
                         <el-table-column v-if="s_date && s_date.step > 1" prop="tickets" label="Tickets" width="80" />
@@ -104,7 +104,8 @@ export default {
                 return {
                     id: reg.id,
                     pos: i + 1,
-                    nickname: nick + (admin ? ' <sup class="text-danger">Admin</sup>' : (n === 1 ? ' <sup class="text-warning">New</sup>' : '')),
+                    nickname: nick,
+                    badge: admin ? { class: 'text-danger', text: 'Admin' } : (n === 1 ? { class: 'text-warning', text: 'New' } : null),
                     ip: reg.ip || 'n/a',
                     fp: reg.fp || 'n/a',
                     action: owner ? reg.id : 0,

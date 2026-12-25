@@ -12,8 +12,7 @@
     <el-table v-if="result" :data="result" stripe hover style="width:100%" @row-click="showPlayer">
       <el-table-column v-for="col in columns" :key="col" :prop="col" :label="col">
         <template #default="scope">
-          <span v-if="col === 'nickname'" v-html="scope.row.nickname"></span>
-          <span v-else>{{ scope.row[col] }}</span>
+          <span>{{ scope.row[col] }}</span>
         </template>
       </el-table-column>
     </el-table>

@@ -15,7 +15,7 @@
       <el-table :data="result" stripe style="width:100%" @row-click="showPlayer">
         <el-table-column prop="position" label="#" width="60" />
         <el-table-column prop="nickname" label="Nickname">
-          <template #default="scope"><span v-html="scope.row.nickname"></span></template>
+          <template #default="scope">{{ scope.row.nickname }}</template>
         </el-table-column>
         <el-table-column prop="score" label="Score" sortable :sort-method="sortByScore" />
         <el-table-column prop="games" label="Games" sortable>

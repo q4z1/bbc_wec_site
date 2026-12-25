@@ -131,7 +131,10 @@
         <div>
             <el-table v-if="games" :data="games" stripe @row-click="showGame" style="width:100%;cursor:pointer">
                 <el-table-column v-for="k in gameKeys" :key="k" :prop="k" :label="k">
-                    <template #default="{ row }"><span v-html="row[k]"></span></template>
+                    <template #default="{ row }">
+                        <strong v-if="isSelf(row, k)" style="color:#409eff;">{{ row[k] }}</strong>
+                        <span v-else>{{ row[k] }}</span>
+                    </template>
                 </el-table-column>
             </el-table>
             <p v-else style="margin-top:1.5rem;">No games found for this period.</p>
@@ -233,14 +236,10 @@ export default {
                 stats.reduce((acc, v, i) => { acc[i+1+'.']=total > 0 ? ((v/total)*100).toFixed()+'%' : '0%'; return acc; }, {}),
             ];
         },
+        isSelf(row, k) { return /^p\d+$/.test(k) && row[k] !== null && row[k] == this.player.nickname; },
         formatResult(result) {
             return result.map(entry => {
                 const newEntry = {...entry};
-                for (let i=1;i<=10;i++) {
-                    if (entry['p'+i] !== null && entry['p'+i] == this.player.nickname) {
-                        newEntry['p'+i] = '<strong style="color:#409eff;">' + entry['p'+i] + '</strong>';
-                    }
-                }
                 this.gameTypes.forEach(t => { if (t.value == entry.type) newEntry.type = t.text; });
                 return newEntry;
             });
