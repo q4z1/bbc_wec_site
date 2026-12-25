@@ -18,7 +18,9 @@ class GameController extends Controller
      */
     public function __construct()
     {
-        $this->middleware('auth');
+        $this->middleware(['auth', 'role:a,s']);
+        // Same split as in the UI: changing or deleting games is for superadmins.
+        $this->middleware('role:s', ['only' => ['update_game', 'delete_game']]);
     }
 
     /**

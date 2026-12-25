@@ -14,7 +14,7 @@ class AwardController extends Controller
 {
     public function __construct()
     {
-        $this->middleware('auth');
+        $this->middleware(['auth', 'role:s']);
     }
 
     /**
@@ -38,6 +38,7 @@ class AwardController extends Controller
 
     public function upload(Request $request){
         if(!$request->hasFile('award')) return ['success' => false, 'msg' => 'Uploaded File invalid.'];
+        $request->validate(['award' => 'file|mimes:png,jpg,jpeg,gif,webp,svg|max:5120']);
         $path = str_replace('public', '/storage', $request->file('award')->store('public/awards'));
         $award = new Award();
         $award->filename = $path;
@@ -52,6 +53,7 @@ class AwardController extends Controller
 
     public function edit(Request $request, Award $award){
         if($request->hasFile('award')){
+            $request->validate(['award' => 'file|mimes:png,jpg,jpeg,gif,webp,svg|max:5120']);
             Storage::delete('public/awards/' . basename($award->filename));
             $path = '/storage/awards/' . basename($request->file('award')->store('public/awards'));
             $award->filename = $path;
