@@ -40,6 +40,8 @@ class GameController extends Controller
         }
         $log = new LogFileController();
         $game = $log->process_log($payload["loglink"]);
+        // PokerTH does not allow < and > in names, so such a log is not genuine.
+        if(preg_grep('/[<>]/', $game['player_list'][1] ?? [])) return ["status" => false, 'msg' => "Invalid player name in log (< or >)!"];
         $g = new Game();
         $g->pdb = $game['pdb'];
         for($i=1;$i<=10;$i++){
@@ -86,6 +88,7 @@ class GameController extends Controller
     private function preview($url){
         $log = new LogFileController();
         $game = $log->process_log($url);
+        if(preg_grep('/[<>]/', $game['player_list'][1] ?? [])) return ["status" => false, 'msg' => "Invalid player name in log (< or >)!"];
         return ["status" => true, "msg" => $game['player_list']];
     }
 
