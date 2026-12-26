@@ -105,11 +105,12 @@ export default {
                         this.form.preview = !this.form.preview;
                     } else {
                         ElMessage({ message: response.data.msg, type: 'error' });
+                        this.form.preview = true;
+                        this.game = null;
+                        if (response.data.keep) return;
                         this.form.loglink = '';
                         this.form.gametype = 1;
                         this.form.gameno = null;
-                        this.form.preview = true;
-                        this.game = null;
                     }
                 })
                 .catch(() => { this.game = null; this.form.preview = true; ElMessage({ message: 'Game upload failed!', type: 'error' }); });

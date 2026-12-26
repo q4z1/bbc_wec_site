@@ -56,6 +56,11 @@ class GameController extends Controller
         if($missing){
             return ["status" => false, 'msg' => "No S" . $payload['gametype'] . " ticket: " . implode(", ", $missing) . " - game must not be uploaded!"];
         }
+        // "keep": the form keeps its input, so that only the wrong value has to be corrected
+        if($error = $this->startTimeError($payload)) return ["status" => false, 'keep' => true, 'msg' => $error];
+        if($number = $this->uploadedAs($game['player_list'][1])){
+            return ["status" => false, 'keep' => true, 'msg' => "This game has already been uploaded as #" . $number . "!"];
+        }
         if($payload['preview']){
             return ["status" => true, "msg" => $game['player_list']];
         }
@@ -157,6 +162,35 @@ class GameController extends Controller
         $this->syncTickets();
         Cache::flush();
         return ["status" => true, 'msg' => $g];
+    }
+
+    /** Start time has to be valid and in the past (server time = CET/CEST, like the game dates). */
+    private function startTimeError(array $payload): ?string
+    {
+        $start = strtotime(($payload['date'] ?? '') . " " . ($payload['time'] ?? ''));
+        if(empty($payload['date']) || empty($payload['time']) || $start === false) return "Date/Time missing or invalid!";
+        if($start > time()){
+            return "Start time " . date("Y-m-d H:i", $start) . " is in the future (now: " . date("Y-m-d H:i T") . ") - please correct the date!";
+        }
+        return null;
+    }
+
+    /**
+     * Number of the game that already has the same players on the same positions.
+     * The file name of the log does not help here: a log uploaded again may get a new one.
+     */
+    private function uploadedAs(array $nicknames): ?int
+    {
+        $games = Game::query();
+        for($i=1;$i<=10;$i++){
+            $id = 0;
+            if(array_key_exists($i-1, $nicknames)){
+                $id = Player::where('nickname', $nicknames[$i-1])->value('id');
+                if(!$id) return null; // new player, so the game is new as well
+            }
+            $games->where("pos$i", $id);
+        }
+        return $games->value('number');
     }
 
     private function playersWithoutTicket(array $nicknames, int $step): array
