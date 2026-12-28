@@ -91,11 +91,19 @@ class LogFileController extends Controller
 				SELECT HandID, SUM(Amount) as Pot
 				FROM Action
 				WHERE (Action='wins' OR Action='wins (side pot)') AND UniqueGameID=".$uniqueGameID."
-				GROUP BY HandID";
+				GROUP BY HandID
+				ORDER BY HandID";
 		$query = $db->prepare($query);
 		$query->execute();
+		// a game without won pots still has to yield the two rows the chart expects
+		$pot_size = [[], []];
 		while($row = $query->fetch(PDO::FETCH_ASSOC)) {
 			if(is_numeric($row['Pot']) & $row['Pot']>0 & is_numeric($row['HandID']) & $row['HandID']>0) {
+				// hands without a known pot (missing or interrupted): 0
+				for($next = count($pot_size[1])+1; $next < $row['HandID'] && $row['HandID'] - $next <= 1000; $next++) {
+					$pot_size[0][] = 100000;
+					$pot_size[1][] = $next;
+				}
 				$pot_size[0][] = 100000-$row['Pot'];
 				$pot_size[1][] = $row['HandID'];
 			}
@@ -310,7 +318,7 @@ class LogFileController extends Controller
 		$uniqueGameID = $this->game_id;
 		$longest_serie_loose = array();
 		for($i=0;$i<count($player_list[0]);$i++) {
-			$query = "SELECT HandID FROM hand WHERE HandID NOT IN ( SELECT HandID FROM action WHERE ( Action='wins' OR Action='wins (side pot)' ) AND UniqueGameID=".$uniqueGameID." AND Player=".$player_list[0][$i]." ) AND UniqueGameID=".$uniqueGameID." ORDER BY HandID";
+			$query = "SELECT HandID FROM hand WHERE HandID NOT IN ( SELECT HandID FROM action WHERE ( Action='wins' OR Action='wins (side pot)' ) AND UniqueGameID=".$uniqueGameID." AND Player=".$player_list[0][$i]." ) AND HandID IN ( SELECT HandID FROM action WHERE ( Action='wins' OR Action='wins (side pot)' ) AND UniqueGameID=".$uniqueGameID." ) AND UniqueGameID=".$uniqueGameID." ORDER BY HandID";
 			$query = $db->prepare($query);
 			$query->execute();
 			$handID_tmp = -1;
@@ -465,7 +473,7 @@ class LogFileController extends Controller
 			if(is_numeric($row['Seat']) & $row['Seat']>0 & $row['Seat']<=10 & is_numeric($row['HandID']) & $row['HandID']>0) {
 	
 				if($tmp_data[0] != 0) {
-					if($row['Seat'] == $tmp_data[1]) {
+					if($row['Seat'] == $tmp_data[1] && $row['HandID'] <= $tmp_data[0]+1) {
 						if($serie==1) $start_hand = $tmp_data[0];
 						$serie++;
 						$amount+=$tmp_data[3];
@@ -533,14 +541,27 @@ class LogFileController extends Controller
 		for($i=1;$i<=10;$i++) {
 			$query = $query.", Seat_".$i."_Cash";
 		}
-		$query = $query." FROM hand WHERE UniqueGameID=".$uniqueGameID;
+		$query = $query." FROM hand WHERE UniqueGameID=".$uniqueGameID." ORDER BY HandID";
 		$query = $db->prepare($query);
 		$query->execute();
 	
 		$hand_cash[10][0] = 0;
 	
+		// $hand_cash[seat][n]: cash after hand n. Hands are missing in the log if the
+		// player lost the connection and came back. Fill these gaps, so that the index
+		// stays the hand number: with the last known cash, before the first hand of
+		// the log with -1 (unknown). The limit is for manipulated log files.
 		$j=0;
 		while($row = $query->fetch(PDO::FETCH_ASSOC)) {
+			if($row['HandID'] - $j <= 1000) {
+				while($j < $row['HandID'] - 1) {
+					for($i=0;$i<10;$i++) {
+						$hand_cash[$i][$j] = ($j>0 && $hand_cash[$i][$j-1] > 0) ? $hand_cash[$i][$j-1] : -1;
+					}
+					$j++;
+					$hand_cash[10][$j] = $j;
+				}
+			}
 			for($i=0;$i<10;$i++) {
 				if($row['Seat_'.($i+1).'_Cash']) {
 					if(is_numeric($row['Seat_'.($i+1).'_Cash']) & $row['Seat_'.($i+1).'_Cash'] > 0) {
@@ -609,6 +630,14 @@ class LogFileController extends Controller
 		if(count($player_list_hands)>3) $hand_number_6 = $player_list_hands_sort[3];
 		else $hand_number_6 = 0;
 		$hand_number_3 = $player_list_hands_sort[0];
+
+		// number of hands in the log up to the given one (hands may be missing)
+		$query = $db->prepare("SELECT HandID FROM hand WHERE UniqueGameID=".$uniqueGameID);
+		$query->execute();
+		$logged_hands = $query->fetchAll(PDO::FETCH_COLUMN);
+		$count_hands = function($hand) use ($logged_hands) {
+			return count(array_filter($logged_hands, function($id) use ($hand) { return $id <= $hand; }));
+		};
 	
 		$query_1 = "
 			SELECT Player, Seat, PlayedHands, PlayedHands_10, PlayedHands_6, PlayedHands_3
@@ -671,20 +700,21 @@ class LogFileController extends Controller
 				$played_hands[0][] = $row_1['Seat'];
 				$played_hands[1][] = $this->replace_spec_char($row_1['Player']);
 				$played_hands_all = $row_1['PlayedHands'];
-				if(!($played_hands_all>0)) $played_handes_all = 0;
+				if(!($played_hands_all>0)) $played_hands_all = 0;
 				$played_hands_6 = $row_1['PlayedHands_6'];
 				if(!($played_hands_6>0)) $played_handes_6 = 0;
 				$played_hands_3 = $row_1['PlayedHands_3'];
 				if(!($played_hands_3>0)) $played_handes_3 = 0;
 				$played_hands[2][] = $played_hands_all;
-				$played_hands[3][] = $player_list_hands[$row_1['Seat']-1];
-				if($player_list_hands[$row_1['Seat']-1]>0) $played_hands[4][] = $played_hands_all/$player_list_hands[$row_1['Seat']-1]*100;
+				$all_hands = $count_hands($player_list_hands[$row_1['Seat']-1]);
+				$played_hands[3][] = $all_hands;
+				if($all_hands>0) $played_hands[4][] = $played_hands_all/$all_hands*100;
 				else $played_hands[4][] = 0;
 				// 10 to 7 player
 				$played_hands_10 = $row_1['PlayedHands_10'];
 				if(!($played_hands_10>0)) $played_hands_10 = 0;
 				$played_hands[5][] = $played_hands_10;
-				$all_hands_10 = min($hand_number_10,$player_list_hands[$row_1['Seat']-1]);
+				$all_hands_10 = $count_hands(min($hand_number_10,$player_list_hands[$row_1['Seat']-1]));
 				if(!($all_hands_10>0)) {
 					$all_hands_10 = 0;
 					$played_hands[7][] = 0;
@@ -696,7 +726,7 @@ class LogFileController extends Controller
 				$played_hands_6 = $row_1['PlayedHands_6'];
 				if(!($played_hands_6>0)) $played_hands_6 = 0;
 				$played_hands[8][] = $played_hands_6;
-				$all_hands_6 = min($hand_number_6,$player_list_hands[$row_1['Seat']-1])-$hand_number_10;
+				$all_hands_6 = $count_hands(min($hand_number_6,$player_list_hands[$row_1['Seat']-1]))-$count_hands($hand_number_10);
 				if(!($all_hands_6>0)) {
 					$all_hands_6 = 0;
 					$played_hands[10][] = 0;
@@ -708,7 +738,7 @@ class LogFileController extends Controller
 				$played_hands_3 = $row_1['PlayedHands_3'];
 				if(!($played_hands_3>0)) $played_hands_3 = 0;
 				$played_hands[11][] = $played_hands_3;
-				$all_hands_3 = min($hand_number_3,$player_list_hands[$row_1['Seat']-1])-$hand_number_6;
+				$all_hands_3 = $count_hands(min($hand_number_3,$player_list_hands[$row_1['Seat']-1]))-$count_hands($hand_number_6);
 				if(!($all_hands_3>0)) {
 					$all_hands_3 = 0;
 					$played_hands[13][] = 0;
