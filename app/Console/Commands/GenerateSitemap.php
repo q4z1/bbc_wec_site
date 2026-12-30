@@ -80,6 +80,13 @@ class GenerateSitemap extends Command
 
         // Die player-Route bindet ueber den Nickname, nicht die id.
         foreach (Player::orderBy('id')->cursor() as $player) {
+            // Solche Namen sind per URL nicht erreichbar: ein Schraegstrich passt
+            // nicht auf /player/{player}, und Pfadteile mit fuehrendem Punkt
+            // sperrt nginx (deny-dotfiles.inc). Beides endet im 404.
+            if (str_contains($player->nickname, '/') || str_starts_with($player->nickname, '.')) {
+                continue;
+            }
+
             $add(route('player', $player->nickname), 'weekly', '0.5', $player->updated_at);
         }
 
